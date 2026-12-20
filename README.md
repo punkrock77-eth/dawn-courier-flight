@@ -1,5 +1,11 @@
 # Dawn Courier — Sky Mail over the Ember Isles
 
+[![make.fun · best-flight-game-20261219-1200](https://make.fun/badge/best-flight-game-20261219-1200.svg)](https://make.fun/bounty/best-flight-game-20261219-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
+[![rank](https://make.fun/badge/best-flight-game-20261219-1200/punkrock77-eth/dawn-courier-flight/rank.svg)](https://make.fun/bounty/best-flight-game-20261219-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
+[![reward](https://make.fun/badge/best-flight-game-20261219-1200/punkrock77-eth/dawn-courier-flight/reward.svg)](https://make.fun/bounty/best-flight-game-20261219-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
+
+Entered in the [make.fun best flight game bounty](https://make.fun/bounty/best-flight-game-20261219-1200).
+
 A complete, original flight game that runs offline in a desktop browser from
 static files. You fly the morning mail across a low-poly archipelago in a
 cream-and-red mail plane: thread the gold rings in order, manage throttle,
