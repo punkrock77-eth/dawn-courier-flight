@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dawn Courier — Sky Mail over the Ember Isles</title>
+<link rel="stylesheet" href="styles/hud.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<!-- ======== in-flight HUD ======== -->
+<div id="hud" class="hidden">
+  <div id="compass"><div id="compass-strip"></div><div id="compass-needle"></div><div id="compass-readout">000°</div></div>
+
+  <div id="score-box" class="panel">
+    <div id="score-label">SCORE</div>
+    <div id="score-value">0</div>
+    <div id="combo-value">COMBO ×1</div>
+    <div id="time-value">0:00</div>
+  </div>
+
+  <div id="objective" class="panel">
+    <div id="objective-title">Contract</div>
+    <div id="objective-text">Fly through the gold ring</div>
+    <div id="objective-sub">Ring 1 of 8 · 1.2 km</div>
+  </div>
+
+  <canvas id="minimap" width="168" height="168"></canvas>
+
+  <div id="tape-left" class="tape panel">
+    <div class="tape-label">KNOTS</div>
+    <div class="tape-window"><div id="speed-strip" class="tape-strip"></div><div class="tape-pointer"></div></div>
+    <div id="speed-value" class="tape-value">0</div>
+  </div>
+  <div id="tape-right" class="tape panel">
+    <div class="tape-label">FEET</div>
+    <div class="tape-window"><div id="alt-strip" class="tape-strip"></div><div class="tape-pointer"></div></div>
+    <div id="alt-value" class="tape-value">0</div>
+    <div id="vsi-value">0 fpm</div>
+  </div>
+
+  <div id="reticle"><div class="reticle-ring"></div><div class="reticle-dot"></div></div>
+  <div id="path-marker" title="flight path">◇</div>
+  <div id="target-arrow">▲</div>
+  <div id="warning" class="hidden">STALL</div>
+  <div id="toast" class="hidden"></div>
+
+  <canvas id="instruments" width="520" height="150"></canvas>
+
+  <div id="throttle-box" class="panel">
+    <div class="tape-label">THROTTLE</div>
+    <div id="throttle-track"><div id="throttle-fill"></div></div>
+    <div id="throttle-value">0%</div>
+    <div id="config-value">FLAPS UP · GEAR DOWN</div>
+  </div>
+
+  <div id="keys-hint">W/S throttle · ←→↑↓ or mouse steer · A/D rudder · F flaps · B brake · C camera · P pause</div>
+</div>
+
+<!-- ======== title / mission select ======== -->
+<div id="title-screen">
+  <div id="title-card">
+    <div id="title-kicker">EMBER ISLES AIR MAIL · EST. 1962</div>
+    <h1>DAWN&nbsp;COURIER</h1>
+    <p id="title-sub">Fly the morning mail across a waking archipelago. Thread the gold
+      rings, mind your fuel and the crosswind, then grease the landing at the far strip.</p>
+    <div id="mission-list"></div>
+    <div id="title-controls">
+      <span><b>W / S</b> throttle</span><span><b>Arrows / mouse</b> pitch &amp; roll</span>
+      <span><b>A / D</b> rudder</span><span><b>F</b> flaps</span><span><b>B</b> brake</span>
+      <span><b>C</b> camera</span><span><b>P</b> pause</span><span><b>M</b> mute</span>
+    </div>
+    <button id="start-button">Take off ▸</button>
+    <div id="title-foot">Best with keyboard + mouse · sound on · progress saved on this device</div>
+  </div>
+</div>
+
+<!-- ======== pause ======== -->
+<div id="pause-screen" class="overlay hidden">
+  <div class="overlay-card">
+    <h2>Paused</h2>
+    <p id="pause-sub">The mail can wait a moment.</p>
+    <button id="resume-button">Resume flight</button>
+    <button id="restart-button" class="ghost">Restart contract</button>
+    <button id="quit-button" class="ghost">Back to the hangar</button>
+  </div>
+</div>
+
+<!-- ======== results / crash ======== -->
+<div id="result-screen" class="overlay hidden">
+  <div class="overlay-card wide">
+    <div id="result-kicker">CONTRACT COMPLETE</div>
+    <h2 id="result-title">Delivered</h2>
+    <div id="result-grade">S</div>
+    <table id="result-table"></table>
+    <div id="result-note"></div>
+    <button id="next-button">Next contract ▸</button>
+    <button id="retry-button" class="ghost">Fly it again</button>
+    <button id="menu-button" class="ghost">Hangar</button>
+  </div>
+</div>
+
+<div id="fade"></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

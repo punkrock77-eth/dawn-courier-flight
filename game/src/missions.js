@@ -1,0 +1,162 @@
+// missions.js — the three mail contracts, their ring routes over the isles,
+// and the scoring: ring accuracy, combos, landing grade, fuel and time.
+
+import { clamp, v3, vSub, vDot, vLerp, vDist, DEG } from './math3d.js';
+import { AIRFIELDS } from './world.js';
+
+const ring = (x, y, z, heading) => ({ pos: v3(x, y, z), heading });
+
+export const MISSIONS = [
+  {
+    id: 'dawn-mail',
+    name: '1 · Dawn Mail',
+    route: 'Ember Field → Gullhaven',
+    palette: 'dawn',
+    start: 'ember', destination: 'gull',
+    wind: v3(2.5, 0, 1.5), gust: 1.2,
+    fuel: 100, ringRadius: 31, parTime: 265, parScore: 6800,
+    brief: 'First light, light airs. Thread seven gold rings past the volcano '
+      + 'and put her down eastbound at Gullhaven. Centre hits build your combo.',
+    rings: [
+      ring(60, 115, 930, 356), ring(-60, 160, 540, 348), ring(-620, 235, 60, 318),
+      ring(-420, 305, -760, 14), ring(380, 325, -1150, 78), ring(1080, 215, -1330, 96),
+      ring(1390, 118, -1250, 90),
+    ],
+  },
+  {
+    id: 'crosswind',
+    name: '2 · Midday Crosswind',
+    route: 'Ember Field → Ember Field',
+    palette: 'midday',
+    start: 'ember', destination: 'ember',
+    wind: v3(9, 0, -3), gust: 3.4,
+    fuel: 100, ringRadius: 27, parTime: 330, parScore: 8600,
+    brief: 'A stiff westerly is bending the windsock. Round the lighthouse, '
+      + 'over the crater, and land back at Ember heading south — into the '
+      + 'crosswind, so mind your drift on final.',
+    rings: [
+      ring(-700, 195, 700, 302), ring(-1600, 245, 100, 284), ring(-2280, 235, -1500, 352),
+      ring(-1400, 325, -1900, 82), ring(-300, 385, -1500, 96), ring(250, 445, -250, 152),
+      ring(900, 305, 450, 168), ring(350, 195, 650, 212), ring(0, 108, 745, 180),
+    ],
+  },
+  {
+    id: 'storm-run',
+    name: '3 · Dusk Storm Run',
+    route: 'Ember Field → Ember Field',
+    palette: 'dusk',
+    start: 'ember', destination: 'ember',
+    wind: v3(-7, 0, 6), gust: 6.5, rain: true,
+    fuel: 84, ringRadius: 25, parTime: 430, parScore: 11200,
+    brief: 'Last light, rain on the windscreen, tanks three-quarter full. '
+      + 'Twelve rings around the whole archipelago. Fly the throttle like '
+      + 'you mean it — there is no spare fuel for sightseeing.',
+    rings: [
+      ring(650, 185, 850, 56), ring(1500, 235, 700, 86), ring(2350, 265, 250, 348),
+      ring(2050, 305, -650, 328), ring(1750, 155, -1250, 0), ring(900, 325, -2100, 298),
+      ring(-100, 365, -2450, 268), ring(-1200, 305, -2050, 248), ring(-2050, 245, -1200, 192),
+      ring(-1500, 225, -100, 152), ring(-500, 185, 350, 148), ring(0, 108, 730, 180),
+    ],
+  },
+];
+
+export class ContractRun {
+  constructor(mission) {
+    this.mission = mission;
+    this.ringIndex = 0;
+    this.score = 0;
+    this.combo = 0;
+    this.bestCombo = 0;
+    this.ringsHit = 0;
+    this.centreHits = 0;
+    this.time = 0;
+    this.finished = false;
+    this.landing = null;
+  }
+  get nextRing() { return this.mission.rings[this.ringIndex] || null; }
+  get ringsDone() { return this.ringIndex >= this.mission.rings.length; }
+  comboMultiplier() { return 1 + Math.min(this.combo, 8) * 0.25; }
+
+  // Check the segment prev->now against the next ring's plane.
+  // Returns an event object or null.
+  checkRing(prev, now) {
+    const target = this.nextRing;
+    if (!target) return null;
+    const n = v3(Math.sin(target.heading * DEG), 0, -Math.cos(target.heading * DEG));
+    const dPrev = vDot(vSub(prev, target.pos), n);
+    const dNow = vDot(vSub(now, target.pos), n);
+    if (!(dPrev < 0 && dNow >= 0)) return null;
+    const t = dPrev / (dPrev - dNow);
+    const cross = vLerp(prev, now, t);
+    const radial = vDist(cross, target.pos);
+    const radius = this.mission.ringRadius;
+    if (radial <= radius) {
+      const accuracy = 1 - radial / radius;
+      const points = Math.round((300 + 700 * accuracy * accuracy) * this.comboMultiplier());
+      this.score += points;
+      this.combo += 1;
+      this.bestCombo = Math.max(this.bestCombo, this.combo);
+      this.ringsHit += 1;
+      if (accuracy > 0.82) this.centreHits += 1;
+      this.ringIndex += 1;
+      return { type: 'ring', points, accuracy, combo: this.combo };
+    }
+    if (radial <= radius * 1.7) {
+      this.combo = 0;
+      return { type: 'clipped', radial };
+    }
+    return null;
+  }
+
+  // Score the arrival once the plane has rolled to a stop (or nearly).
+  gradeLanding(touchdown, flight) {
+    const dest = AIRFIELDS[this.mission.destination];
+    const rows = [];
+    let landingPoints = 0;
+    let note;
+    if (!touchdown || touchdown.field !== this.mission.destination) {
+      note = touchdown && touchdown.field
+        ? `You put down at ${AIRFIELDS[touchdown.field].name}, but the mail was for ${dest.name}.`
+        : `You landed off-strip. The mail was for ${dest.name}.`;
+      rows.push(['Landing', 'off contract']);
+    } else {
+      const sinkScore = clamp(1 - touchdown.sink / 6.5, 0, 1);
+      const centreScore = clamp(1 - touchdown.centreline / (dest.width / 2), 0, 1);
+      const headingScore = clamp(1 - touchdown.headingError / 26, 0, 1);
+      const speedScore = clamp(1 - Math.abs(touchdown.speed - 30) / 34, 0, 1);
+      landingPoints = Math.round(1500 * (0.42 * sinkScore + 0.24 * centreScore
+        + 0.18 * headingScore + 0.16 * speedScore));
+      const verdict = touchdown.sink < 1.4 ? 'A greaser — the passengers would applaud.'
+        : touchdown.sink < 3 ? 'A tidy arrival.'
+          : touchdown.sink < 5 ? 'Firm, but the mail survived.'
+            : 'That one rattled every rivet.';
+      note = verdict;
+      rows.push(['Touchdown sink', `${touchdown.sink.toFixed(1)} m/s`]);
+      rows.push(['Centreline', `${touchdown.centreline.toFixed(0)} m off`]);
+      rows.push(['Landing points', `+${landingPoints}`]);
+    }
+    const fuelBonus = Math.round(flight.fuel * 6);
+    const hullBonus = Math.round(Math.max(0, flight.hull) * 4);
+    const timeBonus = Math.max(0, Math.round((this.mission.parTime - this.time) * 4));
+    this.score += landingPoints + fuelBonus + hullBonus + timeBonus;
+    rows.push(['Rings', `${this.ringsHit} / ${this.mission.rings.length}`
+      + (this.centreHits ? ` (${this.centreHits} dead-centre)` : '')]);
+    rows.push(['Best combo', `×${(1 + Math.min(this.bestCombo, 8) * 0.25).toFixed(2)}`]);
+    rows.push(['Fuel remaining', `${flight.fuel.toFixed(0)}%  (+${fuelBonus})`]);
+    rows.push(['Airframe', `${Math.max(0, flight.hull).toFixed(0)}%  (+${hullBonus})`]);
+    rows.push(['Time', `${formatTime(this.time)}  (+${timeBonus})`]);
+    rows.push(['Total score', `${this.score}`]);
+    const ratio = this.score / this.mission.parScore;
+    const grade = ratio >= 0.92 ? 'S' : ratio >= 0.78 ? 'A' : ratio >= 0.62 ? 'B'
+      : ratio >= 0.45 ? 'C' : 'D';
+    this.finished = true;
+    this.landing = { rows, note, grade, landingPoints };
+    return this.landing;
+  }
+}
+
+export function formatTime(seconds) {
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
